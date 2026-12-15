@@ -99,9 +99,7 @@ const immersion = document.querySelector('.immersion');
 if (immersion) {
   const video = immersion.querySelector('.immersion-video');
   const tools = immersion.querySelector('.immersion-tools');
-  const soundButton = immersion.querySelector('.immersion-sound');
   const playButton = immersion.querySelector('.immersion-play');
-  const syncSound = () => soundButton.setAttribute('aria-pressed', String(!video.muted));
 
   if (document.documentElement.classList.contains('immersive')) {
     const stage = immersion.querySelector('.immersion-stage');
@@ -154,7 +152,7 @@ if (immersion) {
       caption.style.transform = `translate3d(0,${24 * (1 - capIn) - 16 * capOut}px,0)`;
       scrim.style.opacity = clamp((p - .3) / .2);
 
-      fade.style.opacity = clamp((p - .8) / .2) * .8;
+      fade.style.opacity = clamp((p - .8) / .2) * .6;
       bar.style.transform = `scaleX(${p})`;
       const nowIdle = p > .93;
       if (nowIdle !== idle) {
@@ -173,15 +171,7 @@ if (immersion) {
       if (failed || userPaused) return;
       const attempt = video.play();
       if (!attempt) return;
-      attempt.catch(() => {
-        if (!video.muted) {
-          video.muted = true;
-          syncSound();
-          video.play().catch(() => { video.controls = true; });
-        } else {
-          video.controls = true;
-        }
-      });
+      attempt.catch(() => { video.controls = true; });
     };
 
     // Se o arquivo não carregar, restam só o poster e os controles nativos.
@@ -216,18 +206,12 @@ if (immersion) {
       if (document.hidden) video.pause();
       else if (inView) play();
     });
-    soundButton.addEventListener('click', () => {
-      video.muted = !video.muted;
-      syncSound();
-      if (!video.muted && video.paused) play();
-    });
     playButton.addEventListener('click', () => {
       userPaused = !userPaused;
       playButton.setAttribute('aria-pressed', String(userPaused));
       if (userPaused) video.pause();
       else if (inView) play();
     });
-    video.addEventListener('volumechange', syncSound);
     addEventListener('scroll', queue, { passive: true });
     addEventListener('resize', () => { measure(); last = -1; queue(); });
     mobileQuery.addEventListener('change', () => { last = -1; queue(); });
