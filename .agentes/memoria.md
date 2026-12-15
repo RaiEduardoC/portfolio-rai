@@ -15,3 +15,8 @@
 - Alterados: index.html (#projetos: Orby vira card destaque 01 com link https://orby-financas.vercel.app/, demais 02–05; #competencias/Desenvolvimento: +FastAPI & PostgreSQL, +Next.js, React & TypeScript), style.css (.highlights, .project .tags, .project-link).
 - Decisões: sem link do repositório (visibilidade desconhecida); só fatos verificados no código do MVP.
 - Pendências: visual não conferido (360px/desktop); link cai em /login (sem demo); card longo.
+## 2026-12-14 — Seção de vídeo imersiva (scroll) entre Projetos e Certificados
+- Status: concluído; revisor sem bug médio/alto + 1 rodada de ajustes; smoke test do Head em 1440 e 360 OK. Sem commit/push (aguarda OK do Raí).
+- Alterados: index.html (script inline no head -> html.immersive; <section class="immersion"> sem id), style.css (bloco imersão + .projects minmax(0,1fr) corrigindo overflow em 768px), script.js (bloco rAF/IntersectionObserver), novos assets/video/imersao.mp4 (5,9 MB) e imersao-poster.jpg.
+- Decisões: 250svh com palco sticky; card cresce até tela cheia, legenda, escurece; botões Pausa/Som acessíveis; reduced-motion/Save-Data/sem JS = estático com controles; fora do menu lateral.
+- Pendências: vídeo de IA com textos distorcidos ("Datamate"); sem ffmpeg p/ recomprimir (~1 MB atom free); não testado Safari/iOS/Firefox; git add de assets/video/ antes do deploy.
