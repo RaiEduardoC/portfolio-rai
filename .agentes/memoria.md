@@ -20,3 +20,9 @@
 - Alterados: index.html (script inline no head -> html.immersive; <section class="immersion"> sem id), style.css (bloco imersão + .projects minmax(0,1fr) corrigindo overflow em 768px), script.js (bloco rAF/IntersectionObserver), novos assets/video/imersao.mp4 (5,9 MB) e imersao-poster.jpg.
 - Decisões: 250svh com palco sticky; card cresce até tela cheia, legenda, escurece; botões Pausa/Som acessíveis; reduced-motion/Save-Data/sem JS = estático com controles; fora do menu lateral.
 - Pendências: vídeo de IA com textos distorcidos ("Datamate"); sem ffmpeg p/ recomprimir (~1 MB atom free); não testado Safari/iOS/Firefox; git add de assets/video/ antes do deploy.
+## 2026-12-15 — Correção da tela cinza na imersão (vídeo dashboard-3d)
+- Status: corrigido; revisor aprovou (só baixas); Head testou com servidor Range/206 em 1440 e 360 (readyState 4, tocando). Sem commit/push (aguarda OK).
+- Alterados: script.js (near só define preload; start/stop; watchdog 2,5 s com até 2 retries; ignora AbortError), index.html (preload="metadata"), style.css (.immersion-frame com poster de fundo).
+- Causa: load() do observer "near" corria com play() e o vídeo ficava preso em readyState 0 em produção (Vercel 206).
+- Entre execuções (sem /time): som removido, cores vivas (filter), vídeo trocado p/ dashboard-3d.mp4, mobile 16:9 sem corte — commits 097970d, dfc7ef8, cb14e94.
+- Pendências baixas: controles nativos ficam ocultos se autoplay bloquear (iOS economia); watchdog não cobre pausado com dados; attempts não zera.

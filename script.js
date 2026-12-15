@@ -167,19 +167,46 @@ if (immersion) {
       requestAnimationFrame(render);
     };
 
+    // Um único caminho de carga: play() já dispara o carregamento (preload="metadata" no HTML) e nunca concorre
+    // com load(). load() só é chamado pelo watchdog, logo seguido de play(), no máx. 2 vezes.
+    let attempts = 0;
+    let watchdog = 0;
+    const clearWatchdog = () => { clearTimeout(watchdog); watchdog = 0; };
+
     const play = () => {
       if (failed || userPaused) return;
       const attempt = video.play();
       if (!attempt) return;
-      attempt.catch(() => { video.controls = true; });
+      // AbortError = play() interrompido por pause()/load(); não é falha real.
+      attempt.catch((error) => { if (!error || error.name !== 'AbortError') video.controls = true; });
     };
 
     // Se o arquivo não carregar, restam só o poster e os controles nativos.
     const fail = () => {
       failed = true;
+      clearWatchdog();
       tools.hidden = true;
       video.controls = true;
     };
+
+    const stalled = () => failed || userPaused || !inView || document.hidden || video.readyState >= 2;
+    const armWatchdog = () => {
+      clearWatchdog();
+      if (stalled()) return;
+      watchdog = setTimeout(() => {
+        watchdog = 0;
+        if (stalled()) return;
+        if (attempts >= 2) { video.controls = true; return; }
+        attempts += 1;
+        video.preload = 'auto';
+        video.load();
+        play();
+        armWatchdog();
+      }, 2500);
+    };
+    const start = () => { play(); armWatchdog(); };
+    const stop = () => { video.pause(); clearWatchdog(); };
+
     video.addEventListener('error', fail);
     video.querySelector('source')?.addEventListener('error', fail);
 
@@ -192,25 +219,24 @@ if (immersion) {
       if (!loaded) {
         loaded = true;
         video.preload = 'auto';
-        video.load();
       }
     }, { rootMargin: '100% 0px' }).observe(immersion);
 
     new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView && !document.hidden) play();
-      else video.pause();
+      if (inView && !document.hidden) start();
+      else stop();
     }).observe(immersion);
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) video.pause();
-      else if (inView) play();
+      if (document.hidden) stop();
+      else if (inView) start();
     });
     playButton.addEventListener('click', () => {
       userPaused = !userPaused;
       playButton.setAttribute('aria-pressed', String(userPaused));
-      if (userPaused) video.pause();
-      else if (inView) play();
+      if (userPaused) stop();
+      else if (inView) start();
     });
     addEventListener('scroll', queue, { passive: true });
     addEventListener('resize', () => { measure(); last = -1; queue(); });
