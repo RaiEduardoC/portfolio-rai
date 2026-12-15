@@ -173,12 +173,50 @@ if (immersion) {
     let watchdog = 0;
     const clearWatchdog = () => { clearTimeout(watchdog); watchdog = 0; };
 
+    // iOS/Android exigem a propriedade (não só o atributo) para liberar autoplay mudo.
+    video.muted = true;
+    video.defaultMuted = true;
+
+    const playLabel = playButton.querySelector('span');
+    const setPaused = (paused) => {
+      userPaused = paused;
+      playButton.setAttribute('aria-pressed', String(paused));
+      playButton.setAttribute('aria-label', paused ? 'Reproduzir vídeo' : 'Pausar vídeo');
+      if (playLabel) playLabel.textContent = paused ? 'Tocar' : 'Pausa';
+    };
+
+    // Autoplay bloqueado (economia de energia, economia de dados): o botão vira "Tocar" e o primeiro toque
+    // do usuário na página (gesto válido) tenta de novo.
+    let blocked = false;
+    let unblockedAt = -Infinity;
+    const unblock = () => {
+      if (!blocked) return;
+      blocked = false;
+      unblockedAt = performance.now();
+      removeEventListener('touchend', unblock, true);
+      removeEventListener('click', unblock, true);
+      setPaused(false);
+      if (inView) start();
+    };
+    const onBlocked = () => {
+      if (blocked) return;
+      blocked = true;
+      clearWatchdog();
+      setPaused(true);
+      addEventListener('touchend', unblock, true);
+      addEventListener('click', unblock, true);
+    };
+
     const play = () => {
       if (failed || userPaused) return;
       const attempt = video.play();
       if (!attempt) return;
       // AbortError = play() interrompido por pause()/load(); não é falha real.
-      attempt.catch((error) => { if (!error || error.name !== 'AbortError') video.controls = true; });
+      attempt.catch((error) => {
+        if (error && error.name === 'AbortError') return;
+        if (error && error.name === 'NotAllowedError') onBlocked();
+        else video.controls = true;
+      });
     };
 
     // Se o arquivo não carregar, restam só o poster e os controles nativos.
@@ -189,14 +227,16 @@ if (immersion) {
       video.controls = true;
     };
 
-    const stalled = () => failed || userPaused || !inView || document.hidden || video.readyState >= 2;
+    // Travado = em vista, sem pausa do usuário, e sem dados ou parado mesmo com dados.
+    const stalled = () => !(failed || userPaused || !inView || document.hidden || (video.readyState >= 2 && !video.paused));
     const armWatchdog = () => {
       clearWatchdog();
-      if (stalled()) return;
+      if (!stalled()) return;
       watchdog = setTimeout(() => {
         watchdog = 0;
-        if (stalled()) return;
-        if (attempts >= 2) { video.controls = true; return; }
+        if (!stalled()) return;
+        if (video.readyState >= 2) { play(); armWatchdog(); return; }
+        if (attempts >= 2) return;
         attempts += 1;
         video.preload = 'auto';
         video.load();
@@ -204,7 +244,7 @@ if (immersion) {
         armWatchdog();
       }, 2500);
     };
-    const start = () => { play(); armWatchdog(); };
+    const start = () => { attempts = 0; play(); armWatchdog(); };
     const stop = () => { video.pause(); clearWatchdog(); };
 
     video.addEventListener('error', fail);
@@ -232,9 +272,11 @@ if (immersion) {
       if (document.hidden) stop();
       else if (inView) start();
     });
-    playButton.addEventListener('click', () => {
-      userPaused = !userPaused;
-      playButton.setAttribute('aria-pressed', String(userPaused));
+    playButton.addEventListener('click', (event) => {
+      // O mesmo toque que liberou o autoplay (touchend/click de captura) não deve pausar de novo.
+      if (blocked || performance.now() - unblockedAt < 800) return;
+      event.stopPropagation();
+      setPaused(!userPaused);
       if (userPaused) stop();
       else if (inView) start();
     });
